@@ -18,6 +18,7 @@ PROJECT=pixelreel-515501
 REGION=europe-west1
 SERVICE=civspeak-answers
 ACCOUNT="$SERVICE@$PROJECT.iam.gserviceaccount.com"
+DATABASE="(default)"
 SECRET=civspeak-answer-key
 REPOSITORY=civspeak
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPOSITORY/$SERVICE"
@@ -28,18 +29,31 @@ g() { gcloud --project "$PROJECT" --quiet "$@"; }
 setup() {
   g services enable firestore.googleapis.com run.googleapis.com secretmanager.googleapis.com \
     artifactregistry.googleapis.com cloudbuild.googleapis.com
-  g firestore databases describe --database="(default)" >/dev/null 2>&1 ||
-    g firestore databases create --database="(default)" --location="$REGION" --type=firestore-native
+  g firestore databases describe --database="$DATABASE" >/dev/null 2>&1 ||
+    g firestore databases create --database="$DATABASE" --location="$REGION" --type=firestore-native
   # Daily counters carry an `expires` time; Firestore deletes them after it.
   for group in civspeak_installs civspeak_addresses; do
     g firestore fields ttls update expires --collection-group="$group" --enable-ttl --async
   done
   g iam service-accounts describe "$ACCOUNT" >/dev/null 2>&1 ||
     g iam service-accounts create "$SERVICE" --display-name="Civspeak answer service"
-  g projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$ACCOUNT" --role=roles/datastore.user \
-    --condition=None >/dev/null
+  own_database_only
   g artifacts repositories describe "$REPOSITORY" --location="$REGION" >/dev/null 2>&1 ||
     g artifacts repositories create "$REPOSITORY" --location="$REGION" --repository-format=docker
+}
+
+# The project holds other databases, so the service may use its own and no other. Adding that rule does
+# not take away a rule for the whole project, which this script used to give, so that one is removed.
+own_database_only() {
+  local member="serviceAccount:$ACCOUNT" role=roles/datastore.user whole_project
+  g projects add-iam-policy-binding "$PROJECT" --member="$member" --role="$role" \
+    --condition="expression=resource.name==\"projects/$PROJECT/databases/$DATABASE\",title=civspeak-database-only" \
+    >/dev/null
+  whole_project=$(g projects get-iam-policy "$PROJECT" --flatten="bindings[].members" --format="value(bindings.role)" \
+    --filter="bindings.role=$role AND bindings.members=$member AND NOT bindings.condition:*" | tr -d '\r')
+  if [ -n "$whole_project" ]; then
+    g projects remove-iam-policy-binding "$PROJECT" --member="$member" --role="$role" --condition=None >/dev/null
+  fi
 }
 
 key() {
