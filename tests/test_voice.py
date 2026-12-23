@@ -205,12 +205,8 @@ class FakeEars(Ears):
     def problem(self):
         return ""
 
-    @property
-    def loaded(self):  # or waking the app would load the real Whisper behind the test's back
-        return True
-
-    def load(self):
-        pass
+    def warm_up(self, index=None):  # a pressed key calls this in the background: never load the real Whisper
+        self._model = "pretend"
 
     def transcribe(self, wav, index=None):
         read_wav(wav)
