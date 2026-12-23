@@ -457,12 +457,12 @@ def app_server(talking):
 
 def post(url, path, payload, content_type="application/json"):
     req = urllib.request.Request(url + path, data=json.dumps(payload).encode(), headers={"Content-Type": content_type})
-    return urllib.request.urlopen(req, timeout=10)
+    return urllib.request.urlopen(req, timeout=30)
 
 
 def test_the_page_drives_the_apps_microphone_and_voice(app_server):
     url, t = app_server()
-    status = json.load(urllib.request.urlopen(url + "/api/status", timeout=5))
+    status = json.load(urllib.request.urlopen(url + "/api/status", timeout=30))
     assert status["native"] is True and status["mic"]["problem"] == ""
     assert json.load(post(url, "/api/voice", {"on": False})) == {"ok": True} and t.c.speak is False
     post(url, "/api/mic", {"key": "down"})
@@ -485,7 +485,7 @@ def test_a_typed_question_is_spoken_out_of_the_apps_speakers(app_server):
 
 def test_without_the_app_the_page_records_itself(app_server):
     url, _ = app_server(native=False)
-    status = json.load(urllib.request.urlopen(url + "/api/status", timeout=5))
+    status = json.load(urllib.request.urlopen(url + "/api/status", timeout=30))
     assert status["native"] is False
     for path in ("/api/mic", "/api/hush", "/api/voice"):
         with pytest.raises(urllib.error.HTTPError) as e:

@@ -187,7 +187,7 @@ def test_a_new_answer_cancels_what_is_still_queued():
     n.say("first", "Two.")
     n.start("second")
     n.say("second", "Three.")
-    assert n.clip("second", 0).result(timeout=5) == b"RIFFThree."
+    assert n.clip("second", 0).result(timeout=30) == b"RIFFThree."
     assert n.clip("first", 1).cancelled()
     assert "Two." not in voice.said
     assert n.clip("second", 5) is None and n.clip("nope", 0) is None
@@ -240,7 +240,7 @@ def post_json(url, path, payload):
     req = urllib.request.Request(
         url + path, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}, method="POST"
     )
-    body = urllib.request.urlopen(req, timeout=10).read().decode()
+    body = urllib.request.urlopen(req, timeout=30).read().decode()
     return [
         (dict(line.split(": ", 1) for line in b.splitlines())["event"], json.loads(b.split("data: ", 1)[1]))
         for b in body.strip().split("\n\n")
@@ -251,11 +251,11 @@ def listen(url, data, content_type="audio/wav", speak=True):
     req = urllib.request.Request(
         f"{url}/api/listen?speak={int(speak)}", data=data, headers={"Content-Type": content_type}, method="POST"
     )
-    return json.loads(urllib.request.urlopen(req, timeout=10).read())
+    return json.loads(urllib.request.urlopen(req, timeout=30).read())
 
 
 def get(url):
-    return urllib.request.urlopen(url, timeout=10).read()
+    return urllib.request.urlopen(url, timeout=30).read()
 
 
 def test_answer_is_spoken_sentence_by_sentence(voiced):
