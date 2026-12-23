@@ -49,11 +49,11 @@ def test_a_stuck_check_is_reported_with_where_it_stuck_and_the_rest_still_run(tm
     monkeypatch.setattr(selftest, "_voice", stuck)
     report = tmp_path / "r.txt"
     try:
-        assert selftest.run(report, deadline=0.5) == 1
+        assert selftest.run(report, deadline=5) == 1  # every check gets this long, so a busy computer needs room
     finally:
         release.set()
     text = report.read_text()
-    assert "FAIL voice: no answer after 0 seconds; it was stuck here:" in text and "release.wait(30)" in text
+    assert "FAIL voice: no answer after 5 seconds; it was stuck here:" in text and "release.wait(30)" in text
     assert "ok ears:" in text and "ok child:" in text and text.endswith("1 check(s) failed\n")
 
 

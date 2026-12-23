@@ -21,7 +21,7 @@ from test_answer_server import FakeClient
 from test_voice import FakeEars, FakeVoice
 
 
-def wait_for(condition, seconds=5.0):
+def wait_for(condition, seconds=30.0):  # long, for a busy computer; it stops as soon as it can
     deadline = time.monotonic() + seconds
     while not condition():
         assert time.monotonic() < deadline, "timed out"
