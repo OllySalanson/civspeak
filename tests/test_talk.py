@@ -21,12 +21,15 @@ import pytest
 from civspeak import helper, server, winhelper
 from civspeak.answer import Answerer
 from civspeak.spend import Ledger
+from test_voice import FakeEars, FakeVoice
 
 
 @pytest.fixture
 def talk_server(built_index, tmp_path):
     out, _ = built_index
-    state = server.State(out.parent, Answerer(Ledger(tmp_path / "spend.jsonl"), tmp_path / "no-key"))
+    # A held key loads the voice and the ears in the background, so these are not the real ones.
+    answerer = Answerer(Ledger(tmp_path / "spend.jsonl"), tmp_path / "no-key")
+    state = server.State(out.parent, answerer, voice=FakeVoice(), ears=FakeEars())
     state.check = lambda: None
     handler = type("H", (server.Handler,), {"state": state, "talk": server.Talk()})
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)

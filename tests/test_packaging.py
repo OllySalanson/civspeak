@@ -46,14 +46,17 @@ def test_a_stuck_check_is_reported_with_where_it_stuck_and_the_rest_still_run(tm
         release.wait(30)  # a library call that never returns
         return "never"
 
+    # Only the stuck check is cut short: the others really start programs, which a busy computer does slowly.
+    within = selftest._within
+    monkeypatch.setattr(selftest, "_within", lambda check, seconds: within(check, 0.5 if check is stuck else seconds))
     monkeypatch.setattr(selftest, "_voice", stuck)
     report = tmp_path / "r.txt"
     try:
-        assert selftest.run(report, deadline=5) == 1  # every check gets this long, so a busy computer needs room
+        assert selftest.run(report) == 1
     finally:
         release.set()
     text = report.read_text()
-    assert "FAIL voice: no answer after 5 seconds; it was stuck here:" in text and "release.wait(30)" in text
+    assert "FAIL voice: no answer after 0 seconds; it was stuck here:" in text and "release.wait(30)" in text
     assert "ok ears:" in text and "ok child:" in text and text.endswith("1 check(s) failed\n")
 
 
