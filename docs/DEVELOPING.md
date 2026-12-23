@@ -191,6 +191,10 @@ and the monthly spending limit show.
   service/deploy.sh          # build (Cloud Build, service/Dockerfile) and deploy; the limits and raised IDs are kept
   ```
 
+- **The key is tested as the service starts**, with Claude's Models API, which costs nothing, and the
+  log says `key check: it works` or what is wrong. A key can run out while nobody is asking
+  anything, and nothing else shows it. The service starts every few days even with no players, so
+  watching the log for this line finds a dead key before a player does.
 - **Cost:** on 22 Nov 2026 an answer cost $0.00006 to $0.00015 on the live service (Haiku 5.5,
   about 2,700 input and 80 output tokens). Cloud Run scales
   to zero (no charge while idle); a sleeping service takes a few seconds to start, so the app wakes
