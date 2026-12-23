@@ -38,7 +38,7 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from . import online
+from . import keys, online
 from .answer import CHOICES, Answerer, AnswerError, Result
 
 log = logging.getLogger("civspeak.answer_service")
@@ -47,6 +47,7 @@ MAX_BODY_BYTES = 200_000
 MAX_QUESTION_CHARS = 500
 MAX_ENTRIES = 8
 MAX_ENTRY_CHARS = 48_000  # all the entries together: about 16K tokens, under a fifth of a cent on Quick
+KEY_CHECK_SECONDS = 5  # as the service starts: the longest it waits to reach Claude about its key, and again for the answer
 KEEP_DAYS = 3  # daily counters carry an expiry this far ahead (a Firestore TTL policy deletes them)
 
 
@@ -302,6 +303,23 @@ class Service:
             self._store = FirestoreStore()
         return self._store
 
+    def check_key(self) -> None:
+        """Says in the log, as the service starts, whether Claude takes its key for the model it answers with:
+        "key check: it works", or what is wrong. It costs nothing (the Models API). Without it a key that has
+        run out is found by the first player to ask, however long that takes. It never stops the service."""
+
+        def client(key: str):
+            return self.answerer._client_for(key).with_options(timeout=KEY_CHECK_SECONDS, max_retries=0)
+
+        try:
+            problem = keys.check(self.answerer.keys.read(), CHOICES[self.answerer.choice].model, client)
+        except Exception as e:  # whatever it is, the service still starts, and a question says what is wrong
+            problem = f"it could not be done ({type(e).__name__})"
+        if problem:
+            log.error("key check: %s", problem)
+        else:
+            log.info("key check: it works")
+
     def start(self, install: str, address: str, question: str, entries: list[str], spoken: bool):
         """The answer's lines, after the limits were checked and the first text (or the end) arrived.
         Raises Refused, or AnswerError when nothing could be answered."""
@@ -386,6 +404,7 @@ def __getattr__(name: str):
         # /healthz when a player presses the talk key), and Cloud Run waits for this before sending it any.
         _ = service.store
         service.answerer.warm_up()
+        service.check_key()
         globals()["app"] = make_app(service)
         return globals()["app"]
     raise AttributeError(name)
