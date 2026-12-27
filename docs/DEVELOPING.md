@@ -180,6 +180,9 @@ and the monthly spending limit show.
   service/deploy.sh raise CS-XXXX-XXXX-XXXX <questions a day>
   ```
 
+- **Its own database only:** the Google project holds other databases, so `setup` lets the service's
+  account use `(default)` and no other (the rule titled `civspeak-database-only`), and takes away a
+  rule for the whole project if it finds one.
 - **Privacy:** nothing a player asked is stored or logged: only counts, the install ID, a hash of the
   address with the day, and dollars.
 - **Deploying** (from the repository root; `gcloud` signed in to the project):

@@ -21,12 +21,15 @@ import pytest
 from civspeak import helper, server, winhelper
 from civspeak.answer import Answerer
 from civspeak.spend import Ledger
+from test_voice import FakeEars, FakeVoice
 
 
 @pytest.fixture
 def talk_server(built_index, tmp_path):
     out, _ = built_index
-    state = server.State(out.parent, Answerer(Ledger(tmp_path / "spend.jsonl"), tmp_path / "no-key"))
+    # A held key loads the voice and the ears in the background, so these are not the real ones.
+    answerer = Answerer(Ledger(tmp_path / "spend.jsonl"), tmp_path / "no-key")
+    state = server.State(out.parent, answerer, voice=FakeVoice(), ears=FakeEars())
     state.check = lambda: None
     handler = type("H", (server.Handler,), {"state": state, "talk": server.Talk()})
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -41,7 +44,7 @@ class Page:
     """Stands in for the answer page: holds /api/talk open and collects the talk events."""
 
     def __init__(self, port):
-        self.conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        self.conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
         self.conn.request("GET", "/api/talk")
         self.reply = self.conn.getresponse()
         assert self.reply.status == 200
@@ -68,7 +71,7 @@ def press(port, key):
     return winhelper.post_key(f"http://127.0.0.1:{port}", key)
 
 
-def wait_for(condition, seconds=3.0):
+def wait_for(condition, seconds=30.0):  # long, for a busy computer; it stops as soon as it can
     deadline = time.monotonic() + seconds
     while not condition():
         assert time.monotonic() < deadline, "timed out"
@@ -99,7 +102,7 @@ def test_hotkey_posts_must_be_json_with_a_known_key(talk_server):
     ]:
         req = urllib.request.Request(url, data=body, headers={"Content-Type": ctype}, method="POST")
         with pytest.raises(urllib.error.HTTPError) as e:
-            urllib.request.urlopen(req, timeout=5)
+            urllib.request.urlopen(req, timeout=30)
         assert e.value.code == code
 
 

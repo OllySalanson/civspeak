@@ -46,13 +46,16 @@ def test_a_stuck_check_is_reported_with_where_it_stuck_and_the_rest_still_run(tm
         release.wait(30)  # a library call that never returns
         return "never"
 
+    # Only the stuck check is cut short: the others really start programs, which a busy computer does slowly.
+    within = selftest._within
+    monkeypatch.setattr(selftest, "_within", lambda check, seconds: within(check, 0.5 if check is stuck else seconds))
     monkeypatch.setattr(selftest, "_voice", stuck)
     # The rest answer at once: the real ones load large libraries, which on a busy computer takes longer than this deadline.
     for name in ("_web", "_sqlite", "_claude", "_ears", "_sound", "_window", "_child"):
         monkeypatch.setattr(selftest, name, lambda: "fine")
     report = tmp_path / "r.txt"
     try:
-        assert selftest.run(report, deadline=0.5) == 1
+        assert selftest.run(report) == 1
     finally:
         release.set()
     text = report.read_text()

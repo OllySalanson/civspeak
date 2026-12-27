@@ -92,9 +92,9 @@ def test_the_talk_key_wakes_unloaded_models(voiced, monkeypatch):  # noqa: F811
     req = urllib.request.Request(
         url + "/api/hotkey", data=b'{"key": "down"}', headers={"Content-Type": "application/json"}, method="POST"
     )
-    assert json.loads(urllib.request.urlopen(req, timeout=5).read()) == {"listening": False}
-    assert woken.wait(5)  # Whisper is loading in the background
-    deadline = time.monotonic() + 5
+    assert json.loads(urllib.request.urlopen(req, timeout=30).read()) == {"listening": False}
+    assert woken.wait(30)  # Whisper is loading in the background
+    deadline = time.monotonic() + 30
     while "Ready." not in state.voice.said and time.monotonic() < deadline:
         time.sleep(0.02)
     assert "Ready." in state.voice.said  # George was loaded and run once

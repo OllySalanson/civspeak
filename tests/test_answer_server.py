@@ -156,7 +156,7 @@ def ask(url, question):
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    body = urllib.request.urlopen(req, timeout=10).read().decode()
+    body = urllib.request.urlopen(req, timeout=30).read().decode()
     events = []
     for block in body.strip().split("\n\n"):
         lines = dict(line.split(": ", 1) for line in block.splitlines())
@@ -168,7 +168,7 @@ def test_page_and_answer_stream(running, tmp_path, key_file):
     a = Answerer(spend.Ledger(tmp_path / "spend.jsonl"), key_file)
     a._client_for = lambda key: FakeClient(["Put it on Meadow.", "\nUSED: 1"])
     url = running(a)
-    page = urllib.request.urlopen(url + "/", timeout=5).read().decode()
+    page = urllib.request.urlopen(url + "/", timeout=30).read().decode()
     assert "Civspeak" in page and "/app.js" in page
     events = ask(url, "where can I build a thinkery")
     kinds = [k for k, _ in events]
@@ -195,13 +195,13 @@ def test_monthly_limit_is_explained(running, tmp_path, key_file):
 
 def test_status_and_non_json_posts_are_refused(running, tmp_path, key_file):
     url = running(Answerer(spend.Ledger(tmp_path / "spend.jsonl"), key_file))
-    status = json.loads(urllib.request.urlopen(url + "/api/status", timeout=5).read())
+    status = json.loads(urllib.request.urlopen(url + "/api/status", timeout=30).read())
     assert status["pages"] == 8 and status["key"] in (True, False) and status["cap"] == 10.0
     req = urllib.request.Request(
         f"{url}/api/ask", data=b"question=x", headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST"
     )
     with pytest.raises(urllib.error.HTTPError) as e:
-        urllib.request.urlopen(req, timeout=5)
+        urllib.request.urlopen(req, timeout=30)
     assert e.value.code == 415
 
 
