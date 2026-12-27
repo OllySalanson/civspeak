@@ -47,6 +47,9 @@ def test_a_stuck_check_is_reported_with_where_it_stuck_and_the_rest_still_run(tm
         return "never"
 
     monkeypatch.setattr(selftest, "_voice", stuck)
+    # The rest answer at once: the real ones load large libraries, which on a busy computer takes longer than this deadline.
+    for name in ("_web", "_sqlite", "_claude", "_ears", "_sound", "_window", "_child"):
+        monkeypatch.setattr(selftest, name, lambda: "fine")
     report = tmp_path / "r.txt"
     try:
         assert selftest.run(report, deadline=0.5) == 1

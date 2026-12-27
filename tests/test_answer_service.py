@@ -175,6 +175,63 @@ def test_big_or_unsized_bodies_are_refused(service):
     assert service.client.get("/v1/answer").status_code == 405
 
 
+@pytest.fixture
+def claude_says(monkeypatch):
+    """Claude's own address, stood in for here, so that the real client asks it: `says.status` is its answer."""
+    says = SimpleNamespace(status=200, asked=[])
+
+    class Claude(BaseHTTPRequestHandler):
+        def do_GET(self):
+            says.asked.append(self.path)
+            ok = {"type": "model", "id": "claude-haiku-5-5", "display_name": "x", "created_at": "2026-01-01T00:00:00Z"}
+            body = json.dumps(ok if says.status == 200 else {"type": "error", "error": {"type": "e", "message": "no"}}).encode()
+            self.send_response(says.status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Claude)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    monkeypatch.setattr(answer, "API_URL", f"http://127.0.0.1:{httpd.server_port}")
+    yield says
+    httpd.shutdown()
+
+
+@pytest.mark.parametrize(
+    "status, said",
+    [
+        (200, "key check: it works"),
+        (401, "key check: Claude did not accept that key."),
+        (403, "key check: That key is not allowed to use Claude's models."),
+        (404, "key check: That key works, but it cannot use claude-haiku-5-5."),
+        (529, "key check: Claude could not check the key just now (error 529)."),
+    ],
+)
+def test_the_key_is_tested_as_the_service_starts(claude_says, monkeypatch, caplog, status, said):
+    key = "sk-ant-api03-" + "x" * 90
+    monkeypatch.setenv("CIVSPEAK_SERVICE_KEY", key)
+    monkeypatch.setattr(answer_service, "FirestoreStore", MemoryStore)
+    claude_says.status = status
+    caplog.set_level("INFO")
+    app = answer_service.__getattr__("app")  # as `uvicorn civspeak.answer_service:app` starts it
+    monkeypatch.delitem(vars(answer_service), "app")
+    lines = [r.getMessage() for r in caplog.records if r.name == "civspeak.answer_service"]
+    assert len(lines) == 1 and lines[0].startswith(said)
+    assert key not in caplog.text
+    assert claude_says.asked == ["/v1/models/claude-haiku-5-5"], "asked once, and not again when it is refused"
+    assert TestClient(app).get("/healthz").text == "ok", "and it starts whatever the answer was"
+
+
+def test_a_missing_key_is_said_and_the_service_still_starts(monkeypatch, caplog):
+    monkeypatch.delenv("CIVSPEAK_SERVICE_KEY", raising=False)
+    Service(store=MemoryStore()).check_key()
+    assert "key check: it could not be done (KeyMissing)" in caplog.text
+
+
 def test_parse_raised():
     assert parse_raised(f"{ME}=4 {OTHER}=6") == {ME: 4, OTHER: 6}
     assert parse_raised("") == {}
